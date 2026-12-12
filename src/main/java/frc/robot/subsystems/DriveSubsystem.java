@@ -14,12 +14,21 @@ import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
 import edu.wpi.first.math.kinematics.SwerveDriveOdometry;
 import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
+import edu.wpi.first.networktables.NetworkTableInstance;
+import edu.wpi.first.networktables.StructArrayPublisher;
 import edu.wpi.first.wpilibj.ADIS16470_IMU;
 import edu.wpi.first.wpilibj.ADIS16470_IMU.IMUAxis;
 import frc.robot.Constants.DriveConstants;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 
 public class DriveSubsystem extends SubsystemBase {
+  private final StructArrayPublisher<SwerveModuleState> swerveModuleStatePublisher;
+  private final StructArrayPublisher<SwerveModuleState> realSwerveModuleStatePublisher;
+
+  private SwerveModuleState[] swerveModuleState;
+  private SwerveModuleState[] realSwerveModuleState;
+
+
   // Create EasySwerveModules
   private final EasySwerveModule m_frontLeft = new EasySwerveModule(
       DriveConstants.kFrontLeftDrivingCanId,
@@ -68,6 +77,15 @@ public class DriveSubsystem extends SubsystemBase {
     // Usage reporting for EasySwerve template
     HAL.report(tResourceType.kResourceType_RobotDrive, tInstances.kRobotDriveSwerve_MaxSwerve);
     //TODO (dave): add EasySwerve to tInstances???
+
+    swerveModuleStatePublisher =
+        NetworkTableInstance.getDefault()
+            .getStructArrayTopic("/AdvantageKit/SwerveModuleStates", SwerveModuleState.struct)
+            .publish();
+    realSwerveModuleStatePublisher =
+        NetworkTableInstance.getDefault()
+            .getStructArrayTopic("/AdvantageKit/RealSwerveModuleStates", SwerveModuleState.struct)
+            .publish();
   }
 
   @Override
@@ -81,6 +99,14 @@ public class DriveSubsystem extends SubsystemBase {
             m_rearLeft.getPosition(),
             m_rearRight.getPosition()
         });
+    realSwerveModuleState =  new SwerveModuleState[] {
+      m_frontLeft.getState(),
+      m_frontRight.getState(),
+      m_rearLeft.getState(),
+      m_rearRight.getState()
+    };
+    swerveModuleStatePublisher.set(swerveModuleState);
+    realSwerveModuleStatePublisher.set(realSwerveModuleState);
   }
 
   /**
@@ -135,6 +161,8 @@ public class DriveSubsystem extends SubsystemBase {
     m_frontRight.setDesiredState(swerveModuleStates[1]);
     m_rearLeft.setDesiredState(swerveModuleStates[2]);
     m_rearRight.setDesiredState(swerveModuleStates[3]);
+    
+    this.swerveModuleState = swerveModuleStates;
   }
 
   /**
