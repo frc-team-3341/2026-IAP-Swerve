@@ -135,9 +135,4 @@ public class RobotContainer {
     // Run path following command, then stop at the end.
     return swerveControllerCommand.andThen(() -> m_robotDrive.drive(0, 0, 0, false));
   }
-
-  // Expose Vision Subsystem so robot can run it periodically.
-  public Vision getVision() {
-    return m_vision;
-  }
 }
