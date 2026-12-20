@@ -24,7 +24,6 @@ import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import frc.robot.Constants.DriveConstants;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
 import edu.wpi.first.math.Matrix;
 
@@ -71,22 +70,11 @@ public class DriveSubsystem extends SubsystemBase {
   // The gyro sensor
   private final ADIS16470_IMU m_gyro = new ADIS16470_IMU();
 
-  // Odometry class for tracking robot pose
-  SwerveDriveOdometry m_odometry = new SwerveDriveOdometry(
-      DriveConstants.kDriveKinematics,
-      Rotation2d.fromDegrees(m_gyro.getAngle(IMUAxis.kZ)),
-      new SwerveModulePosition[] {
-          m_frontLeft.getPosition(),
-          m_frontRight.getPosition(),
-          m_rearLeft.getPosition(),
-          m_rearRight.getPosition()
-      });
 
   /** Creates a new DriveSubsystem. */
   public DriveSubsystem() {
     // Usage reporting for EasySwerve template
     HAL.report(tResourceType.kResourceType_RobotDrive, tInstances.kRobotDriveSwerve_MaxSwerve);
-    //TODO (dave): add EasySwerve to tInstances???
 
     swerveModuleStatePublisher =
         NetworkTableInstance.getDefault()
@@ -105,14 +93,6 @@ public class DriveSubsystem extends SubsystemBase {
   @Override
   public void periodic() {
     // Update the odometry in the periodic block
-    m_odometry.update(
-        Rotation2d.fromDegrees(m_gyro.getAngle(IMUAxis.kZ)),
-        new SwerveModulePosition[] {
-            m_frontLeft.getPosition(),
-            m_frontRight.getPosition(),
-            m_rearLeft.getPosition(),
-            m_rearRight.getPosition()
-        });
     realSwerveModuleState =  new SwerveModuleState[] {
       m_frontLeft.getState(),
       m_frontRight.getState(),
@@ -122,7 +102,7 @@ public class DriveSubsystem extends SubsystemBase {
     swerveModuleStatePublisher.set(swerveModuleState);
     realSwerveModuleStatePublisher.set(realSwerveModuleState);
     poseEstimator.update(Rotation2d.fromDegrees(getHeading()), getSwerveModulePositions());
-    m_field.setRobotPose(m_odometry.getPoseMeters());
+    m_field.setRobotPose(poseEstimator.getEstimatedPosition());
   }
 
   /**
@@ -131,7 +111,7 @@ public class DriveSubsystem extends SubsystemBase {
    * @return The pose.
    */
   public Pose2d getPose() {
-    return m_odometry.getPoseMeters();
+    return poseEstimator.getEstimatedPosition();
   }
 
   /**
@@ -140,16 +120,7 @@ public class DriveSubsystem extends SubsystemBase {
    * @param pose The pose to which to set the odometry.
    */
   public void resetOdometry(Pose2d pose) {
-    m_odometry.resetPosition(
-        Rotation2d.fromDegrees(m_gyro.getAngle(IMUAxis.kZ)),
-        new SwerveModulePosition[] {
-            m_frontLeft.getPosition(),
-            m_frontRight.getPosition(),
-            m_rearLeft.getPosition(),
-            m_rearRight.getPosition()
-        },
-        pose);
-    poseEstimator.resetPose(m_odometry.getPoseMeters());
+    poseEstimator.resetPose(new Pose2d(pose.getTranslation(),Rotation2d.fromDegrees(getHeading())));
   }
 
   /** See {@link SwerveDrivePoseEstimator#addVisionMeasurement(Pose2d, double)}. */
