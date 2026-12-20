@@ -14,12 +14,19 @@ import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
 import edu.wpi.first.math.kinematics.SwerveDriveOdometry;
 import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
+import edu.wpi.first.math.numbers.N1;
+import edu.wpi.first.math.numbers.N3;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.networktables.StructArrayPublisher;
 import edu.wpi.first.wpilibj.ADIS16470_IMU;
 import edu.wpi.first.wpilibj.ADIS16470_IMU.IMUAxis;
+import edu.wpi.first.wpilibj.smartdashboard.Field2d;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import frc.robot.Constants.DriveConstants;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import edu.wpi.first.math.VecBuilder;
+import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
+import edu.wpi.first.math.Matrix;
 
 public class DriveSubsystem extends SubsystemBase {
   private final StructArrayPublisher<SwerveModuleState> swerveModuleStatePublisher;
@@ -28,8 +35,11 @@ public class DriveSubsystem extends SubsystemBase {
   private SwerveModuleState[] swerveModuleState;
   private SwerveModuleState[] realSwerveModuleState;
 
+  // Vision stuff
+  private final SwerveDrivePoseEstimator poseEstimator;
+  private final Field2d m_field = new Field2d();
 
-  // Create EasySwerveModules
+    // Create EasySwerveModules
   private final EasySwerveModule m_frontLeft = new EasySwerveModule(
       DriveConstants.kFrontLeftDrivingCanId,
       DriveConstants.kFrontLeftTurningCanId,
@@ -86,6 +96,10 @@ public class DriveSubsystem extends SubsystemBase {
         NetworkTableInstance.getDefault()
             .getStructArrayTopic("/AdvantageKit/RealSwerveModuleStates", SwerveModuleState.struct)
             .publish();
+    
+    poseEstimator = new SwerveDrivePoseEstimator(DriveConstants.kDriveKinematics, Rotation2d.fromDegrees(getHeading()), getSwerveModulePositions(), new Pose2d());
+    SmartDashboard.putData("Field", m_field);
+
   }
 
   @Override
@@ -107,6 +121,8 @@ public class DriveSubsystem extends SubsystemBase {
     };
     swerveModuleStatePublisher.set(swerveModuleState);
     realSwerveModuleStatePublisher.set(realSwerveModuleState);
+    poseEstimator.update(Rotation2d.fromDegrees(getHeading()), getSwerveModulePositions());
+    m_field.setRobotPose(m_odometry.getPoseMeters());
   }
 
   /**
@@ -133,7 +149,20 @@ public class DriveSubsystem extends SubsystemBase {
             m_rearRight.getPosition()
         },
         pose);
+    poseEstimator.resetPose(m_odometry.getPoseMeters());
   }
+
+  /** See {@link SwerveDrivePoseEstimator#addVisionMeasurement(Pose2d, double)}. */
+    public void addVisionMeasurement(Pose2d visionMeasurement, double timestampSeconds) {
+        poseEstimator.addVisionMeasurement(visionMeasurement, timestampSeconds);
+    }
+
+    /** See {@link SwerveDrivePoseEstimator#addVisionMeasurement(Pose2d, double, Matrix)}. */
+    public void addVisionMeasurement(
+            Pose2d visionMeasurement, double timestampSeconds, Matrix<N3, N1> stdDevs) {
+        poseEstimator.addVisionMeasurement(visionMeasurement, timestampSeconds, stdDevs);
+    }
+
 
   /**
    * Method to drive the robot using joystick info.
@@ -187,6 +216,15 @@ public class DriveSubsystem extends SubsystemBase {
     m_frontRight.setDesiredState(desiredStates[1]);
     m_rearLeft.setDesiredState(desiredStates[2]);
     m_rearRight.setDesiredState(desiredStates[3]);
+  }
+
+  public SwerveModulePosition[] getSwerveModulePositions() {
+    return new SwerveModulePosition[] {
+            m_frontLeft.getPosition(),
+            m_frontRight.getPosition(),
+            m_rearLeft.getPosition(),
+            m_rearRight.getPosition()
+        };
   }
 
   /** Resets the drive encoders to currently read a position of 0. */
